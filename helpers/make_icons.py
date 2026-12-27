@@ -10,7 +10,8 @@ IMAGE_DIR = ROOT / "image"
 OUTPUT = ROOT / "main" / "gui" / "icons.h"
 
 
-ICON_W, ICON_H = 169, 300
+ICON_W, ICON_H = 120, 180
+
 
 def convert(path: Path, name: str) -> str:
     img = Image.open(path).convert("L").resize((ICON_W, ICON_H))
