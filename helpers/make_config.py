@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "config" / "wifi.cfg"
-OUTPUT = ROOT / "wifi_config.h"
+OUTPUT = ROOT / "main" / "wifi_config.h"
 
 
 def c_str(value: str) -> str:

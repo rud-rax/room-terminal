@@ -7,14 +7,15 @@ from PIL import Image
 #   icons.h                 (generated output, written to project root)
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE_DIR = ROOT / "image"
-OUTPUT = ROOT / "icons.h"
+OUTPUT = ROOT / "main" / "gui" / "icons.h"
 
-ICON_W, ICON_H = 169, 300
+
+ICON_W, ICON_H = 120, 180
 
 
 def convert(path: Path, name: str) -> str:
     img = Image.open(path).convert("L").resize((ICON_W, ICON_H))
-    px = img.load()
+    raw = img.tobytes()   # one byte per pixel, 0-255, row by row
     row_bytes = (ICON_W + 7) // 8
     data = []
     for y in range(ICON_H):
@@ -22,7 +23,7 @@ def convert(path: Path, name: str) -> str:
             byte = 0
             for bit in range(8):
                 x = bx * 8 + bit
-                on = x < ICON_W and px[x, y] > 127
+                on = x < ICON_W and raw[y * ICON_W + x] > 127
                 byte = (byte << 1) | (1 if on else 0)
             data.append(byte)
 
