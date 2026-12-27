@@ -32,7 +32,7 @@ inline void drawCard(const Light& l) {
   d.setTextDatum(middle_center);
   d.setTextColor(COLOR_TEXT, COLOR_PAGE);
   d.setTextSize(2);
-  d.drawString(String(l.brightness) + "%", cx, c.y + c.h - 70);
+  d.drawString(String(l.on ? l.brightness : 0) + "%", cx, c.y + c.h - 70);
   d.setTextSize(3);
   d.drawString(c.label, cx, c.y + c.h - 35);
 }

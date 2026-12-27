@@ -7,6 +7,7 @@
 namespace {
 WiFiUDP udp;
 constexpr uint16_t GOVEE_PORT = 4003;
+constexpr int BRIGHTNESS_STEP = 25;
 
 void send(IPAddress ip, const char* msg) {
   udp.beginPacket(ip, GOVEE_PORT);
@@ -37,6 +38,31 @@ Light lights[LIGHT_COUNT] = {
    lampCard, lampMinus, lampPlus},
 };
 
+
+void brightnessUp(Light& l) {
+  l.brightness = min(100, l.brightness + BRIGHTNESS_STEP);
+  if (!l.on) {
+    l.on = true;
+    setPower(l.ip, true);
+    delay(50);   // pace packets so they aren't dropped
+  }
+  setBrightness(l.ip, l.brightness);
+}
+
+void brightnessDown(Light& l) {
+  if (!l.on) return;   // already off, nothing to reduce
+  if (l.brightness <= BRIGHTNESS_STEP) {
+    l.on = false;
+    setPower(l.ip, false);
+  } else {
+    l.brightness -= BRIGHTNESS_STEP;
+    setBrightness(l.ip, l.brightness);
+  }
+}
+
+
+
+
 void devicesBegin(uint16_t localPort) {
   udp.begin(localPort);
 }
@@ -50,12 +76,10 @@ bool handleTouch(int x, int y) {
       setPower(l.ip, l.on);
       changed = true;
     } else if (l.plus.contains(x, y)) {
-      l.brightness = constrain(l.brightness + 10, 1, 100);
-      setBrightness(l.ip, l.brightness);
+      brightnessUp(l);
       changed = true;
     } else if (l.minus.contains(x, y)) {
-      l.brightness = constrain(l.brightness - 10, 1, 100);
-      setBrightness(l.ip, l.brightness);
+      brightnessDown(l);
       changed = true;
     }
   }
@@ -66,7 +90,7 @@ bool handleTouch(int x, int y) {
     for (Light& l : lights) {
       l.on = !anyOn;
       setPower(l.ip, l.on);
-      delay(100);   // pace packets so they aren't dropped
+      delay(100);
     }
     changed = true;
   }
