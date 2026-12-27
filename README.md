@@ -68,40 +68,10 @@ Control Govee lights from an M5Stack Tab5 over the local network, using UDP. The
    make libs
    ```
 
-## Usage
 
-```bash
-make ports      # list connected boards and their ports
-make libs       # install libraries from setup/libraries.txt
-make generate   # regenerate wifi_config.h and icons.h
-make build      # generate headers, then compile
-make flash      # upload to the Tab5
-make monitor    # open the serial monitor at 115200 baud
-make clean      # remove the build folder
-```
 
-To use a different port:
 
-```bash
-make flash PORT=/dev/cu.usbmodem1201
-```
-
-To leave the serial monitor, press `Ctrl+C`.
-
-If the upload fails or the port doesn't appear, put the Tab5 in download mode: hold BOOT, press and release RESET while holding BOOT, then release BOOT. Run `make flash` again.
-
-## Settings
-
-Settings that may change are in `config.mk`:
-
-```make
-FQBN      = m5stack:esp32:m5stack_tab5
-SKETCH    = main
-BAUD      = 115200
-LIBS_FILE = setup/libraries.txt
-```
-
-Other changes:
+## Modifications :
 
 - **Wi-Fi:** edit `config/wifi.cfg`, then run `make build`.
 - **Icons:** replace the PNGs in `image/`, then run `make build`.
@@ -121,4 +91,4 @@ Other changes:
 ## Notes
 
 - Keep `config/wifi.cfg` out of version control. It holds your Wi-Fi password.
-- The Govee LAN protocol is community-documented. Check Govee's current documentation if a model doesn't respond.
+- The Govee LAN protocol is community-documented. Check Govee's current [documentation](https://developer.govee.com/reference/get-you-devices) if a model doesn't respond.
