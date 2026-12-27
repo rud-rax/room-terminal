@@ -68,6 +68,56 @@ Control Govee lights from an M5Stack Tab5 over the local network, using UDP. The
    make libs
    ```
 
+## Finding the light IPs
+
+The Govee lights answer a discovery broadcast on the local network. A small listener on your Mac catches their replies, and each reply contains the light's IP and model.
+
+1. Turn on LAN Control for each light in the Govee Home app, and make sure the lights are on.
+
+2. Start the listener in one terminal. It stays open and prints every reply:
+
+   ```bash
+   python3 -c "
+   import socket
+   s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+   s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+   s.bind(('0.0.0.0', 4002))
+   while True:
+       data, addr = s.recvfrom(2048)
+       print(addr[0], data.decode(errors='replace'), flush=True)
+   "
+   ```
+
+3. In a second terminal, send the scan request. Repeat it a few times, since a light may miss the first packet:
+
+   ```bash
+   for i in 1 2 3; do
+     echo '{"msg":{"cmd":"scan","data":{"account_topic":"reserve"}}}' | nc -u -w 1 239.255.255.250 4001
+     sleep 1
+   done
+   ```
+
+4. Each light replies in the first terminal with a line like this:
+
+   ```
+   192.168.1.184 {"msg":{"cmd":"scan","data":{"ip":"192.168.1.184",...,"sku":"H6004",...}}}
+   ```
+
+   The first value is the light's IP address, and `sku` is its model. Write down each IP.
+
+5. Stop the listener with `Ctrl+C`.
+
+**Matching IPs to lamps:** The scan doesn't tell you which lamp is which. To check, send a test command to one IP and watch which lamp responds:
+
+```bash
+echo '{"msg":{"cmd":"turn","data":{"value":0}}}' | nc -u -w 1 192.168.1.184 4003
+```
+
+Use `value: 1` to turn it back on.
+
+**Keeping the IPs fixed:** Dynamic addresses can change after a reboot. Reserve each light's IP in your router's DHCP settings, under names such as "DHCP reservation" or "Address reservation", using the light's MAC address. The MAC is shown in the router's connected-devices list next to the light's IP.
+
+**If only one light replies:** Confirm LAN Control is on for both lights, power-cycle the one that's silent, and run the scan again. Some lights reply only after a second or third scan packet.
 
 
 
