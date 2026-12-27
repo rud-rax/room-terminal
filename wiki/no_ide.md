@@ -63,6 +63,11 @@ Connect the Tab5, then run:
 
 ```bash
 make ports
+
+# OR
+# list all the ports
+ls /dev/cu.* 
+
 ```
 
 This lists every connected board and its port. The Makefile tries to detect the port automatically by looking for `usbmodem` or `usbserial` in the name. To use a different port, pass it on the command line:

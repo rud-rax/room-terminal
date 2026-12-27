@@ -1,5 +1,6 @@
 #pragma once
 #include <M5Unified.h>
+#include "../clock.h"
 #include "../devices.h"
 #include "layout.h"
 
@@ -46,9 +47,24 @@ inline void drawControl(const Button& b, int textSize, uint16_t fill) {
   d.drawString(b.label, b.x + b.w / 2, b.y + b.h / 2);
 }
 
+inline void drawClock() {
+  auto& d = M5.Display;
+  d.fillRect(CLOCK_X, CLOCK_Y, CLOCK_W, CLOCK_H, COLOR_PAGE);
+  d.setTextDatum(middle_center);
+  d.setTextColor(COLOR_TEXT, COLOR_PAGE);
+  d.setTextSize(CLOCK_TEXT_SIZE);
+  d.drawString(clockGetText(), CLOCK_X + CLOCK_W / 2,
+               CLOCK_Y + CLOCK_H / 2);
+}
+
 inline void uiDraw() {
   auto& d = M5.Display;
   d.fillScreen(COLOR_PAGE);
+  drawClock();
+  d.setTextDatum(middle_center);
+  d.setTextColor(COLOR_TEXT, COLOR_PAGE);
+  d.setTextSize(TITLE_TEXT_SIZE);
+  d.drawString("Govee Lights", d.width() / 2, TITLE_Y);
 
   for (const Light& l : lights) {
     drawCard(l);
