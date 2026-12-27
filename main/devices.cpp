@@ -9,6 +9,10 @@ WiFiUDP udp;
 constexpr uint16_t GOVEE_PORT = 4003;
 constexpr int BRIGHTNESS_STEP = 25;
 
+// Change these if the cards control the wrong lamp.
+const IPAddress TOWER_IP(192, 168, 1, 184);   // Tower card
+const IPAddress LAMP_IP(192, 168, 1, 185);    // Lamp card
+
 void send(IPAddress ip, const char* msg) {
   udp.beginPacket(ip, GOVEE_PORT);
   udp.write((const uint8_t*)msg, strlen(msg));
@@ -29,15 +33,12 @@ void setBrightness(IPAddress ip, int value) {
 }
 }  // namespace
 
-// Floor lamp (192.168.1.185) is "Tower", desk lamp (192.168.1.184) is "Lamp".
-// Swap the IPs if they're the other way around.
 Light lights[LIGHT_COUNT] = {
-  {IPAddress(192, 168, 1, 185), floor_lamp_bits, false, 50,
+  {TOWER_IP, floor_lamp_bits, false, 50,
    towerCard, towerMinus, towerPlus},
-  {IPAddress(192, 168, 1, 184), desk_lamp_bits, false, 50,
+  {LAMP_IP, desk_lamp_bits, false, 50,
    lampCard, lampMinus, lampPlus},
 };
-
 
 void brightnessUp(Light& l) {
   l.brightness = min(100, l.brightness + BRIGHTNESS_STEP);
