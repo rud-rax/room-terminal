@@ -1,6 +1,7 @@
 #include <M5Unified.h>
 #include <WiFi.h>
 #include "wifi_config.h"   // WIFI_SSID, WIFI_PASS
+#include "clock.h"
 #include "devices.h"
 #include "gui/ui.h"
 
@@ -19,6 +20,7 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   while (WiFi.status() != WL_CONNECTED) delay(500);
 
+  clockBegin();
   devicesBegin(4000);
   uiDraw();
 }
@@ -29,5 +31,6 @@ void loop() {
   if (t.wasPressed() && handleTouch(t.x, t.y)) {
     uiDraw();
   }
+  clockUpdate();
   delay(20);
 }
