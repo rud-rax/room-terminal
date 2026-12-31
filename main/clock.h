@@ -2,4 +2,4 @@
 
 void clockBegin();
 void clockUpdate();
-const char* clockGetText();
+void clockDrawHeader();

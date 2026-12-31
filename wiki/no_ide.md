@@ -127,3 +127,25 @@ arduino-cli lib list            # installed libraries
 arduino-cli lib upgrade         # update all libraries
 make clean                      # remove the build folder
 ```
+
+
+
+```bash
+
+# List all ports
+ls /dev/cu.*
+
+# List and port names
+arduino-cli board list
+
+# Find Fully Qualified Board Name (FQBN) for a board "tab5" 
+arduino-cli board listall | grep -i tab5
+
+
+
+```
+
+
+
+
+

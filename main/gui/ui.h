@@ -1,5 +1,6 @@
 #pragma once
 #include <M5Unified.h>
+#include <time.h>
 #include "../clock.h"
 #include "../devices.h"
 #include "layout.h"
@@ -47,24 +48,44 @@ inline void drawControl(const Button& b, int textSize, uint16_t fill) {
   d.drawString(b.label, b.x + b.w / 2, b.y + b.h / 2);
 }
 
-inline void drawClock() {
+inline void formatHeaderLine(const tm* localTime, char* text, size_t textSize) {
+  if (localTime == nullptr || localTime->tm_mon < 0 || localTime->tm_mon > 11 ||
+      localTime->tm_wday < 0 || localTime->tm_wday > 6) {
+    snprintf(text, textSize, "--");
+    return;
+  }
+
+  static constexpr const char* MONTHS[] = {
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  static constexpr const char* WEEKDAYS[] = {
+      "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+
+  int hour = localTime->tm_hour % 12;
+  if (hour == 0) hour = 12;
+  const char* meridiem = localTime->tm_hour < 12 ? "AM" : "PM";
+
+  snprintf(text, textSize, "%s %d %s %d:%02d%s",
+           MONTHS[localTime->tm_mon], localTime->tm_mday,
+           WEEKDAYS[localTime->tm_wday], hour, localTime->tm_min,
+           meridiem);
+}
+
+inline void drawHeader(const tm* localTime) {
   auto& d = M5.Display;
-  d.fillRect(CLOCK_X, CLOCK_Y, CLOCK_W, CLOCK_H, COLOR_PAGE);
-  d.setTextDatum(middle_center);
+  char text[32];
+  formatHeaderLine(localTime, text, sizeof(text));
+
+  d.fillRect(HEADER_X, HEADER_Y, HEADER_W, HEADER_H, COLOR_PAGE);
+  d.setTextDatum(middle_right);
   d.setTextColor(COLOR_TEXT, COLOR_PAGE);
-  d.setTextSize(CLOCK_TEXT_SIZE);
-  d.drawString(clockGetText(), CLOCK_X + CLOCK_W / 2,
-               CLOCK_Y + CLOCK_H / 2);
+  d.setTextSize(HEADER_TEXT_SIZE);
+  d.drawString(text, HEADER_TEXT_X, HEADER_TEXT_Y);
 }
 
 inline void uiDraw() {
   auto& d = M5.Display;
   d.fillScreen(COLOR_PAGE);
-  drawClock();
-  d.setTextDatum(middle_center);
-  d.setTextColor(COLOR_TEXT, COLOR_PAGE);
-  d.setTextSize(TITLE_TEXT_SIZE);
-  d.drawString("Govee Lights", d.width() / 2, TITLE_Y);
 
   for (const Light& l : lights) {
     drawCard(l);
@@ -74,4 +95,5 @@ inline void uiDraw() {
 
   drawControl(themeButton, 3, COLOR_CONTROL);   // Theme: drawn, no action yet
   drawControl(allButton, 3, COLOR_ALL);
+  clockDrawHeader();
 }
