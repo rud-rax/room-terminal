@@ -37,8 +37,8 @@ constexpr ThemeDefinition GENERATED_THEMES[GENERATED_THEME_COUNT] = {
     {"Tower", 4, 255, 255, 255},
     {"Lamp", 3, 255, 255, 255},
   }},
-  {"Off", {
-    {"Tower", 0, 0, 0, 0},
-    {"Lamp", 0, 0, 0, 0},
+  {"GTA6", {
+    {"Tower", 2, 255, 107, 0},
+    {"Lamp", 2, 138, 43, 226},
   }},
 };

@@ -46,7 +46,7 @@ static_assert(GENERATED_LIGHT_COUNT == 2,
 
 void queueSend(IPAddress ip, const char* msg) {
   if (qCount == QUEUE_SIZE) {
-    Serial.printf("UDP send queue full; dropping packet\n");
+    Serial.printf("[ERROR] UDP send queue full; dropping packet\n");
     return;
   }
 
@@ -107,7 +107,7 @@ void setLightLevel(
 
   light.level = level;
   String ip = light.ip.toString();
-  Serial.printf("[DEBUG] light=%s level=%s ip=%s\n",
+  Serial.printf("[INFO] light=%s level=%s ip=%s\n",
                 light.name, LevelMap::name(level), ip.c_str());
 }
 }  // namespace
@@ -158,13 +158,13 @@ const char* activeThemeName() {
 
 void applyTheme(int index) {
   if (index < 0 || index >= GENERATED_THEME_COUNT) {
-    Serial.printf("Cannot apply theme: invalid index %d\n", index);
+    Serial.printf("[WARN] Cannot apply theme: invalid index %d\n", index);
     return;
   }
 
   const ThemeDefinition& theme = GENERATED_THEMES[index];
   currentTheme = index;
-  Serial.printf("[DEBUG] applying theme=%s\n", theme.name);
+  Serial.printf("[INFO] applying theme=%s\n", theme.name);
 
   for (int i = 0; i < LIGHT_COUNT; ++i) {
     Light& light = lights[i];

@@ -73,7 +73,7 @@ inline void drawThemeControl() {
   }
 
   if (textSize < THEME_LABEL_TEXT_SIZE || shortened) {
-    Serial.printf("Theme label does not fit; using text size %d%s\n",
+    Serial.printf("[WARN] Theme label does not fit; using text size %d%s\n",
                   textSize, shortened ? " and truncating it" : "");
   }
 

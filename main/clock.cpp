@@ -23,7 +23,7 @@ bool sameDisplayedMinute(const tm& left, const tm& right) {
 bool readLocalTime(tm* localTime) {
   if (getLocalTime(localTime, 0)) {
     if (!clockNtpSuccessLogged) {
-      Serial.printf("NTP time synchronized (Pacific): %04d-%02d-%02d %02d:%02d\n",
+      Serial.printf("[INFO] NTP time synchronized (Pacific): %04d-%02d-%02d %02d:%02d\n",
                     localTime->tm_year + 1900, localTime->tm_mon + 1,
                     localTime->tm_mday, localTime->tm_hour, localTime->tm_min);
       clockNtpSuccessLogged = true;
@@ -33,7 +33,7 @@ bool readLocalTime(tm* localTime) {
 
   if (!clockNtpErrorLogged &&
       (uint32_t)(millis() - clockSyncStart) >= 30000) {
-    Serial.printf("%s\n", "NTP sync error: no time received after 30 seconds");
+    Serial.printf("[ERROR] %s\n", "NTP sync error: no time received after 30 seconds");
     clockNtpErrorLogged = true;
   }
   return false;

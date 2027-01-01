@@ -2,15 +2,17 @@
 import configparser
 import ipaddress
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIGHTS_CONFIG = ROOT / "config" / "lights.ini"
-THEMES_CONFIG = ROOT / "config" / "themes.ini"
+THEMES_DIR = ROOT / "config" / "themes"
 OUTPUT = ROOT / "main" / "gui" / "themes.h"
 LEVEL_NAMES = ("OFF", "LOW", "MEDIUM", "HIGH", "MAX")
 LEVEL_VALUES = {name: index for index, name in enumerate(LEVEL_NAMES)}
+THEME_FILENAME = re.compile(r"^(\d{2})-.+\.ini$")
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,12 @@ class ThemeLight:
     red: int
     green: int
     blue: int
+
+
+@dataclass(frozen=True)
+class Theme:
+    name: str
+    lights: list[ThemeLight]
 
 
 def read_ini(path: Path) -> configparser.ConfigParser:
@@ -74,6 +82,8 @@ def read_lights(path: Path) -> list[LightConfig]:
         raise ValueError(
             f"{path}: the current Tab5 layout requires exactly two light sections"
         )
+    if set(parser.sections()) != {"Tower", "Lamp"}:
+        raise ValueError(f"{path}: light sections must be [Tower] and [Lamp]")
 
     lights = []
     for name in parser.sections():
@@ -86,80 +96,102 @@ def read_lights(path: Path) -> list[LightConfig]:
             raise ValueError(
                 f"{path}: [{name}] invalid IPv4 address {values['ip']!r}"
             ) from error
-        lights.append(
-            LightConfig(name, values["model"], tuple(int(part) for part in str(address).split(".")))
-        )
+        octets = tuple(int(part) for part in str(address).split("."))
+        lights.append(LightConfig(name, values["model"], octets))
     return lights
 
 
-def parse_range(value: str, low: int, high: int, section: str, key: str) -> int:
+def parse_range(value: str, low: int, high: int, context: str, key: str) -> int:
     try:
         number = int(value, 10)
     except ValueError as error:
         raise ValueError(
-            f"[{section}] {key} must be an integer from {low} to {high}, got {value!r}"
+            f"{context} {key} must be an integer from {low} to {high}, got {value!r}"
         ) from error
     if not low <= number <= high:
         raise ValueError(
-            f"[{section}] {key} must be from {low} to {high}, got {number}"
+            f"{context} {key} must be from {low} to {high}, got {number}"
         )
     return number
 
 
-def read_themes(
-    path: Path, lights: list[LightConfig]
-) -> list[tuple[str, list[ThemeLight]]]:
-    parser = read_ini(path)
-    if not parser.sections():
-        raise ValueError(f"{path}: define at least one theme section")
+def read_themes(path: Path, lights: list[LightConfig]) -> list[Theme]:
+    files = sorted(path.glob("*.ini"), key=lambda item: item.name)
+    if not files:
+        raise ValueError(f"{path}: no theme .ini files found")
 
+    prefixes: dict[str, Path] = {}
     light_names = {light.name for light in lights}
-    grouped: dict[str, dict[str, ThemeLight]] = {}
-    for section in parser.sections():
-        if "." not in section:
-            raise ValueError(
-                f"{path}: [{section}] must be named ThemeName.LightName"
-            )
-        theme_name, light_name = section.rsplit(".", 1)
-        if not theme_name or not light_name:
-            raise ValueError(
-                f"{path}: [{section}] must be named ThemeName.LightName"
-            )
-        if light_name not in light_names:
-            raise ValueError(
-                f"{path}: [{section}] references unknown light {light_name!r}"
-            )
-
-        values = checked_values(parser, section, {"level", "color"}, path)
-        if values["level"] not in LEVEL_VALUES:
-            raise ValueError(
-                f"{path}: [{section}] level must be one of "
-                f"{', '.join(LEVEL_NAMES)}, got {values['level']!r}"
-            )
-
-        color_parts = [part.strip() for part in values["color"].split(",")]
-        if len(color_parts) != 3:
-            raise ValueError(
-                f"{path}: [{section}] color must be three comma-separated integers"
-            )
-        red, green, blue = (
-            parse_range(part, 0, 255, section, f"color[{index}]")
-            for index, part in enumerate(color_parts)
-        )
-
-        group = grouped.setdefault(theme_name, {})
-        group[light_name] = ThemeLight(
-            light_name, LEVEL_VALUES[values["level"]], red, green, blue
-        )
-
     themes = []
-    for name, settings in grouped.items():
-        missing = [light.name for light in lights if light.name not in settings]
+    for theme_path in files:
+        match = THEME_FILENAME.fullmatch(theme_path.name)
+        if match is None:
+            raise ValueError(
+                f"{theme_path}: filename must start with a two-digit prefix "
+                "followed by '-'; for example, 01-relax.ini"
+            )
+        prefix = match.group(1)
+        if prefix in prefixes:
+            raise ValueError(
+                f"{theme_path}: duplicate theme prefix {prefix!r} "
+                f"(already used by {prefixes[prefix].name})"
+            )
+        prefixes[prefix] = theme_path
+
+        parser = read_ini(theme_path)
+        if "theme" not in parser:
+            raise ValueError(f"{theme_path}: missing [theme] section")
+        theme_values = checked_values(parser, "theme", {"name"}, theme_path)
+        name = theme_values["name"]
+        if not name:
+            raise ValueError(f"{theme_path}: [theme] name cannot be empty")
+        if len(name) > 12:
+            raise ValueError(
+                f"{theme_path}: [theme] name must be at most 12 characters"
+            )
+
+        sections = set(parser.sections())
+        unknown_sections = sections - light_names - {"theme"}
+        if unknown_sections:
+            raise ValueError(
+                f"{theme_path}: unknown section(s): "
+                f"{', '.join(sorted(unknown_sections))}"
+            )
+        missing = light_names - sections
         if missing:
             raise ValueError(
-                f"{path}: theme {name!r} is missing light(s): {', '.join(missing)}"
+                f"{theme_path}: missing light section(s): "
+                f"{', '.join(sorted(missing))}"
             )
-        themes.append((name, [settings[light.name] for light in lights]))
+
+        settings = []
+        for light in lights:
+            values = checked_values(
+                parser, light.name, {"level", "color"}, theme_path
+            )
+            if values["level"] not in LEVEL_VALUES:
+                raise ValueError(
+                    f"{theme_path}: [{light.name}] level must be one of "
+                    f"{', '.join(LEVEL_NAMES)}, got {values['level']!r}"
+                )
+
+            color_parts = [part.strip() for part in values["color"].split(",")]
+            context = f"{theme_path}: [{light.name}]"
+            if len(color_parts) != 3:
+                raise ValueError(
+                    f"{context} color must be three comma-separated integers"
+                )
+            red, green, blue = (
+                parse_range(part, 0, 255, context, f"color[{index}]")
+                for index, part in enumerate(color_parts)
+            )
+            settings.append(
+                ThemeLight(
+                    light.name, LEVEL_VALUES[values["level"]], red, green, blue
+                )
+            )
+
+        themes.append(Theme(name, settings))
     return themes
 
 
@@ -168,7 +200,7 @@ def cpp_string(value: str) -> str:
 
 
 def render_header(
-    lights: list[LightConfig], themes: list[tuple[str, list[ThemeLight]]]
+    lights: list[LightConfig], themes: list[Theme]
 ) -> str:
     lines = [
         "#pragma once",
@@ -210,9 +242,9 @@ def render_header(
             "constexpr ThemeDefinition GENERATED_THEMES[GENERATED_THEME_COUNT] = {",
         ]
     )
-    for name, settings in themes:
-        lines.append(f"  {{{cpp_string(name)}, {{")
-        for setting in settings:
+    for theme in themes:
+        lines.append(f"  {{{cpp_string(theme.name)}, {{")
+        for setting in theme.lights:
             lines.append(
                 f"    {{{cpp_string(setting.name)}, {setting.level}, "
                 f"{setting.red}, {setting.green}, {setting.blue}}},"
@@ -224,13 +256,14 @@ def render_header(
 
 def generate(
     lights_path: Path = LIGHTS_CONFIG,
-    themes_path: Path = THEMES_CONFIG,
+    themes_path: Path = THEMES_DIR,
     output_path: Path = OUTPUT,
 ) -> None:
     lights = read_lights(lights_path)
     themes = read_themes(themes_path, lights)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(render_header(lights, themes), encoding="utf-8")
+    print("Themes (file order): " + ", ".join(theme.name for theme in themes))
     print(f"Wrote {output_path}")
 
 
