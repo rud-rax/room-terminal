@@ -11,7 +11,7 @@ void setup() {
   M5.begin(cfg);
   M5.Display.setRotation(0);
 
-  Serial.printf("Width: %d, Height: %d\n", M5.Display.width(), M5.Display.height());
+  Serial.printf("[INFO] Width: %d, Height: %d\n", M5.Display.width(), M5.Display.height());
 
   M5.Display.fillScreen(COLOR_PAGE);
   M5.Display.setTextColor(COLOR_TEXT, COLOR_PAGE);
