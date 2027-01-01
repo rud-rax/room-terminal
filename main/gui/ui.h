@@ -19,7 +19,8 @@ inline constexpr int CONTROL_RADIUS = 24;
 inline void drawCard(const Light& l) {
   auto& d = M5.Display;
   const Button& c = l.card;
-  uint16_t border = l.on ? COLOR_ON : COLOR_OFF;
+  const bool isOn = l.level != Level::Off;
+  uint16_t border = isOn ? COLOR_ON : COLOR_OFF;
 
   d.fillRoundRect(c.x, c.y, c.w, c.h, CARD_RADIUS, COLOR_PAGE);
   for (int t = 0; t < 4; t++) {
@@ -28,14 +29,14 @@ inline void drawCard(const Light& l) {
   }
 
   int cx = c.x + c.w / 2;
-  uint16_t iconColor = l.on ? COLOR_TEXT : COLOR_ICON_OFF;
+  uint16_t iconColor = isOn ? COLOR_TEXT : COLOR_ICON_OFF;
   d.drawBitmap(cx - ICON_W / 2, c.y + 30, l.icon, ICON_W, ICON_H,
                iconColor, COLOR_PAGE);
 
   d.setTextDatum(middle_center);
   d.setTextColor(COLOR_TEXT, COLOR_PAGE);
   d.setTextSize(2);
-  d.drawString(String(l.on ? l.brightness : 0) + "%", cx, c.y + c.h - 70);
+  d.drawString(LevelMap::name(l.level), cx, c.y + c.h - 70);
   d.setTextSize(3);
   d.drawString(l.name, cx, c.y + c.h - 35);
 }

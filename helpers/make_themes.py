@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LIGHTS_CONFIG = ROOT / "config" / "lights.ini"
 THEMES_CONFIG = ROOT / "config" / "themes.ini"
 OUTPUT = ROOT / "main" / "gui" / "themes.h"
+LEVEL_NAMES = ("OFF", "LOW", "MEDIUM", "HIGH", "MAX")
+LEVEL_VALUES = {name: index for index, name in enumerate(LEVEL_NAMES)}
 
 
 @dataclass(frozen=True)
@@ -21,8 +23,7 @@ class LightConfig:
 @dataclass(frozen=True)
 class ThemeLight:
     name: str
-    power: bool
-    brightness: int
+    level: int
     red: int
     green: int
     blue: int
@@ -129,13 +130,13 @@ def read_themes(
                 f"{path}: [{section}] references unknown light {light_name!r}"
             )
 
-        values = checked_values(
-            parser, section, {"power", "brightness", "color"}, path
-        )
-        if values["power"] not in {"on", "off"}:
-            raise ValueError(f"{path}: [{section}] power must be 'on' or 'off'")
+        values = checked_values(parser, section, {"level", "color"}, path)
+        if values["level"] not in LEVEL_VALUES:
+            raise ValueError(
+                f"{path}: [{section}] level must be one of "
+                f"{', '.join(LEVEL_NAMES)}, got {values['level']!r}"
+            )
 
-        brightness = parse_range(values["brightness"], 1, 100, section, "brightness")
         color_parts = [part.strip() for part in values["color"].split(",")]
         if len(color_parts) != 3:
             raise ValueError(
@@ -148,7 +149,7 @@ def read_themes(
 
         group = grouped.setdefault(theme_name, {})
         group[light_name] = ThemeLight(
-            light_name, values["power"] == "on", brightness, red, green, blue
+            light_name, LEVEL_VALUES[values["level"]], red, green, blue
         )
 
     themes = []
@@ -183,8 +184,7 @@ def render_header(
         "",
         "struct ThemeLightSetting {",
         "  const char* lightName;",
-        "  bool power;",
-        "  uint8_t brightness;",
+        "  uint8_t level;",
         "  uint8_t red;",
         "  uint8_t green;",
         "  uint8_t blue;",
@@ -213,9 +213,8 @@ def render_header(
     for name, settings in themes:
         lines.append(f"  {{{cpp_string(name)}, {{")
         for setting in settings:
-            power = "true" if setting.power else "false"
             lines.append(
-                f"    {{{cpp_string(setting.name)}, {power}, {setting.brightness}, "
+                f"    {{{cpp_string(setting.name)}, {setting.level}, "
                 f"{setting.red}, {setting.green}, {setting.blue}}},"
             )
         lines.append("  }},")
