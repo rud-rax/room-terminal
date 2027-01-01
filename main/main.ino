@@ -31,6 +31,7 @@ void loop() {
   if (t.wasPressed() && handleTouch(t.x, t.y)) {
     uiDraw();
   }
+  devicesService();
   clockUpdate();
   delay(20);
 }

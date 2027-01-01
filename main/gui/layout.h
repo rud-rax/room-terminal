@@ -21,5 +21,24 @@ inline constexpr Button lampCard   {382, 93, 282, 297, "Lamp"};
 inline constexpr Button lampPlus   {382, 417, 129, 88, "+"};
 inline constexpr Button lampMinus  {541, 417, 129, 88, "-"};
 
-inline constexpr Button themeButton {55, 771, 609, 216, "Theme"};   // future feature
-inline constexpr Button allButton   {55, 1020, 609, 215, "ALL ON/OFF"};
+constexpr int SCREEN_WIDTH = 720;
+constexpr int SCREEN_MARGIN = 55;
+constexpr int BOTTOM_ROW_GAP = 20;
+constexpr int BOTTOM_ROW_WIDTH = SCREEN_WIDTH - 2 * SCREEN_MARGIN;
+constexpr int ALL_BUTTON_WIDTH = (BOTTOM_ROW_WIDTH - BOTTOM_ROW_GAP) * 2 / 3;
+constexpr int THEME_BUTTON_WIDTH =
+    BOTTOM_ROW_WIDTH - BOTTOM_ROW_GAP - ALL_BUTTON_WIDTH;
+constexpr int BOTTOM_ROW_Y = 1020;
+constexpr int BOTTOM_ROW_HEIGHT = 215;
+constexpr int THEME_LABEL_TEXT_SIZE = 3;
+constexpr int THEME_LABEL_MIN_TEXT_SIZE = 1;
+constexpr int THEME_LABEL_PADDING = 32;
+constexpr int THEME_LABEL_CHAR_WIDTH = 6;
+
+inline constexpr Button allButton {
+  SCREEN_MARGIN, BOTTOM_ROW_Y, ALL_BUTTON_WIDTH, BOTTOM_ROW_HEIGHT, "ALL ON/OFF"
+};
+inline constexpr Button themeButton {
+  SCREEN_MARGIN + ALL_BUTTON_WIDTH + BOTTOM_ROW_GAP,
+  BOTTOM_ROW_Y, THEME_BUTTON_WIDTH, BOTTOM_ROW_HEIGHT, "Theme"
+};
