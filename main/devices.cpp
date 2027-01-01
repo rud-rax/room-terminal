@@ -3,6 +3,7 @@
 #include "devices.h"
 #include "gui/icons.h"
 #include "gui/layout.h"
+#include "log.h"
 
 namespace {
 WiFiUDP udp;
@@ -46,7 +47,7 @@ static_assert(GENERATED_LIGHT_COUNT == 2,
 
 void queueSend(IPAddress ip, const char* msg) {
   if (qCount == QUEUE_SIZE) {
-    Serial.printf("[ERROR] UDP send queue full; dropping packet\n");
+    LOG_ERROR("UDP send queue full; dropping packet\n");
     return;
   }
 
@@ -85,7 +86,7 @@ void setLightLevel(
   const Level oldLevel = light.level;
   const int percent = LevelMap::toPercent(level);
   if (level != Level::Off && percent == 0) {
-    Serial.printf("[ERROR] invalid level for light=%s\n", light.name);
+    LOG_ERROR("invalid level for light=%s\n", light.name);
     return;
   }
 
@@ -106,9 +107,6 @@ void setLightLevel(
   }
 
   light.level = level;
-  String ip = light.ip.toString();
-  Serial.printf("[INFO] light=%s level=%s ip=%s\n",
-                light.name, LevelMap::name(level), ip.c_str());
 }
 }  // namespace
 
@@ -158,13 +156,13 @@ const char* activeThemeName() {
 
 void applyTheme(int index) {
   if (index < 0 || index >= GENERATED_THEME_COUNT) {
-    Serial.printf("[WARN] Cannot apply theme: invalid index %d\n", index);
+    LOG_ERROR("Cannot apply theme: invalid index %d\n", index);
     return;
   }
 
   const ThemeDefinition& theme = GENERATED_THEMES[index];
   currentTheme = index;
-  Serial.printf("[INFO] applying theme=%s\n", theme.name);
+  LOG_INFO("applying theme=%s\n", theme.name);
 
   for (int i = 0; i < LIGHT_COUNT; ++i) {
     Light& light = lights[i];
@@ -198,18 +196,28 @@ void devicesService() {
 
 bool handleTouch(int x, int y) {
   bool changed = false;
+  const char* action = nullptr;
+  Light* touchedLight = nullptr;
+  bool allTouched = false;
+  Level allLevel = Level::Off;
 
   for (Light& l : lights) {
     if (l.card.contains(x, y)) {
       setLightLevel(l, l.level == Level::Off ? Level::Medium : Level::Off);
       changed = true;
+      action = "card";
+      touchedLight = &l;
     } else if (l.plus.contains(x, y)) {
+      action = "plus";
+      touchedLight = &l;
       const Level nextLevel = LevelMap::increase(l.level);
       if (nextLevel != l.level) {
         setLightLevel(l, nextLevel);
         changed = true;
       }
     } else if (l.minus.contains(x, y)) {
+      action = "minus";
+      touchedLight = &l;
       const Level nextLevel = LevelMap::decrease(l.level);
       if (nextLevel != l.level) {
         setLightLevel(l, nextLevel);
@@ -222,6 +230,8 @@ bool handleTouch(int x, int y) {
     bool anyOn = false;
     for (const Light& l : lights) anyOn |= l.level != Level::Off;
     const Level level = anyOn ? Level::Off : Level::Medium;
+    allLevel = level;
+    allTouched = true;
     for (int i = 0; i < LIGHT_COUNT; ++i) {
       Light& l = lights[i];
       setLightLevel(l, level);
@@ -232,6 +242,16 @@ bool handleTouch(int x, int y) {
   if (themeButton.contains(x, y)) {
     nextTheme();
     changed = true;
+  } else if (touchedLight != nullptr) {
+    LOG_DEBUG("%s action=%s light=%s level=%s ip=%s\n",
+              changed ? "manual change" : "touch no-op", action,
+              touchedLight->name, LevelMap::name(touchedLight->level),
+              touchedLight->ip.toString().c_str());
+  } else if (allTouched) {
+    LOG_DEBUG("manual change action=all level=%s %s@%s %s@%s\n",
+              LevelMap::name(allLevel),
+              lights[0].name, lights[0].ip.toString().c_str(),
+              lights[1].name, lights[1].ip.toString().c_str());
   }
 
   return changed;

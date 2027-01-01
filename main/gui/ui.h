@@ -62,19 +62,12 @@ inline void drawThemeControl() {
   }
 
   char shortenedLabel[32];
-  bool shortened = false;
   if (labelLength * THEME_LABEL_CHAR_WIDTH * textSize > availableWidth) {
     const size_t maxCharacters = availableWidth / THEME_LABEL_CHAR_WIDTH;
     const size_t visibleCharacters = maxCharacters > 3 ? maxCharacters - 3 : 0;
     snprintf(shortenedLabel, sizeof(shortenedLabel), "%.*s...",
              static_cast<int>(visibleCharacters), label);
     label = shortenedLabel;
-    shortened = true;
-  }
-
-  if (textSize < THEME_LABEL_TEXT_SIZE || shortened) {
-    Serial.printf("[WARN] Theme label does not fit; using text size %d%s\n",
-                  textSize, shortened ? " and truncating it" : "");
   }
 
   Button themeControl = themeButton;

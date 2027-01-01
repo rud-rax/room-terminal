@@ -2,6 +2,7 @@
 #include <time.h>
 #include "clock.h"
 #include "gui/ui.h"
+#include "log.h"
 
 namespace {
 constexpr char TZ_PACIFIC[] = "PST8PDT,M3.2.0,M11.1.0";
@@ -23,9 +24,9 @@ bool sameDisplayedMinute(const tm& left, const tm& right) {
 bool readLocalTime(tm* localTime) {
   if (getLocalTime(localTime, 0)) {
     if (!clockNtpSuccessLogged) {
-      Serial.printf("[INFO] NTP time synchronized (Pacific): %04d-%02d-%02d %02d:%02d\n",
-                    localTime->tm_year + 1900, localTime->tm_mon + 1,
-                    localTime->tm_mday, localTime->tm_hour, localTime->tm_min);
+      LOG_INFO("NTP time synchronized (Pacific): %04d-%02d-%02d %02d:%02d\n",
+               localTime->tm_year + 1900, localTime->tm_mon + 1,
+               localTime->tm_mday, localTime->tm_hour, localTime->tm_min);
       clockNtpSuccessLogged = true;
     }
     return true;
@@ -33,7 +34,7 @@ bool readLocalTime(tm* localTime) {
 
   if (!clockNtpErrorLogged &&
       (uint32_t)(millis() - clockSyncStart) >= 30000) {
-    Serial.printf("[ERROR] %s\n", "NTP sync error: no time received after 30 seconds");
+    LOG_ERROR("NTP sync error: no time received after 30 seconds\n");
     clockNtpErrorLogged = true;
   }
   return false;
