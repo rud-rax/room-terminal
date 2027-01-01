@@ -1,6 +1,7 @@
 #pragma once
 #include <M5Unified.h>
 #include <time.h>
+#include <string.h>
 #include "../clock.h"
 #include "../devices.h"
 #include "layout.h"
@@ -36,7 +37,7 @@ inline void drawCard(const Light& l) {
   d.setTextSize(2);
   d.drawString(String(l.on ? l.brightness : 0) + "%", cx, c.y + c.h - 70);
   d.setTextSize(3);
-  d.drawString(c.label, cx, c.y + c.h - 35);
+  d.drawString(l.name, cx, c.y + c.h - 35);
 }
 
 inline void drawControl(const Button& b, int textSize, uint16_t fill) {
@@ -46,6 +47,38 @@ inline void drawControl(const Button& b, int textSize, uint16_t fill) {
   d.setTextColor(COLOR_TEXT, fill);
   d.setTextSize(textSize);
   d.drawString(b.label, b.x + b.w / 2, b.y + b.h / 2);
+}
+
+inline void drawThemeControl() {
+  const char* label = activeThemeName();
+  int textSize = THEME_LABEL_TEXT_SIZE;
+  const int availableWidth = themeButton.w - THEME_LABEL_PADDING;
+  const size_t labelLength = strlen(label);
+
+  while (textSize > THEME_LABEL_MIN_TEXT_SIZE &&
+         labelLength * THEME_LABEL_CHAR_WIDTH * textSize > availableWidth) {
+    --textSize;
+  }
+
+  char shortenedLabel[32];
+  bool shortened = false;
+  if (labelLength * THEME_LABEL_CHAR_WIDTH * textSize > availableWidth) {
+    const size_t maxCharacters = availableWidth / THEME_LABEL_CHAR_WIDTH;
+    const size_t visibleCharacters = maxCharacters > 3 ? maxCharacters - 3 : 0;
+    snprintf(shortenedLabel, sizeof(shortenedLabel), "%.*s...",
+             static_cast<int>(visibleCharacters), label);
+    label = shortenedLabel;
+    shortened = true;
+  }
+
+  if (textSize < THEME_LABEL_TEXT_SIZE || shortened) {
+    Serial.printf("Theme label does not fit; using text size %d%s\n",
+                  textSize, shortened ? " and truncating it" : "");
+  }
+
+  Button themeControl = themeButton;
+  themeControl.label = label;
+  drawControl(themeControl, textSize, COLOR_CONTROL);
 }
 
 inline void formatHeaderLine(const tm* localTime, char* text, size_t textSize) {
@@ -93,7 +126,7 @@ inline void uiDraw() {
     drawControl(l.minus, 4, COLOR_CONTROL);
   }
 
-  drawControl(themeButton, 3, COLOR_CONTROL);   // Theme: drawn, no action yet
+  drawThemeControl();
   drawControl(allButton, 3, COLOR_ALL);
   clockDrawHeader();
 }
