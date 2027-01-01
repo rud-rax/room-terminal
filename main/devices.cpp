@@ -7,7 +7,6 @@
 namespace {
 WiFiUDP udp;
 constexpr uint16_t GOVEE_PORT = 4003;
-constexpr int BRIGHTNESS_STEP = 25;
 constexpr uint16_t PACKET_DELAY_MS = 50;
 constexpr uint8_t QUEUE_SIZE = 32;
 
@@ -20,6 +19,27 @@ Pending sendQueue[QUEUE_SIZE];
 uint8_t qHead = 0;
 uint8_t qCount = 0;
 uint32_t lastSentMs = 0;
+
+struct LevelInfo {
+  Level level;
+  uint8_t percent;
+  const char* name;
+};
+
+constexpr LevelInfo LEVEL_INFO[] = {
+  {Level::Off, 0, "OFF"},
+  {Level::Low, 25, "LOW"},
+  {Level::Medium, 50, "MEDIUM"},
+  {Level::High, 75, "HIGH"},
+  {Level::Max, 100, "MAX"},
+};
+
+int levelIndex(Level level) {
+  for (int i = 0; i < sizeof(LEVEL_INFO) / sizeof(LEVEL_INFO[0]); ++i) {
+    if (LEVEL_INFO[i].level == level) return i;
+  }
+  return -1;
+}
 
 static_assert(GENERATED_LIGHT_COUNT == 2,
               "The current Tab5 layout supports exactly two lights");
@@ -59,8 +79,36 @@ void setColor(IPAddress ip, uint8_t red, uint8_t green, uint8_t blue) {
   queueSend(ip, msg);
 }
 
-void logManualChange(const Light& light, const char* change) {
-  Serial.printf("Manual change: %s %s\n", light.name, change);
+void setLightLevel(
+    Light& light, Level level,
+    const ThemeLightSetting* themeSetting = nullptr) {
+  const Level oldLevel = light.level;
+  const int percent = LevelMap::toPercent(level);
+  if (level != Level::Off && percent == 0) {
+    Serial.printf("[ERROR] invalid level for light=%s\n", light.name);
+    return;
+  }
+
+  if (level == Level::Off) {
+    setPower(light.ip, false);
+  } else if (themeSetting != nullptr) {
+    light.r = themeSetting->red;
+    light.g = themeSetting->green;
+    light.b = themeSetting->blue;
+    setColor(light.ip, light.r, light.g, light.b);
+    setBrightness(light.ip, percent);
+    setPower(light.ip, true);
+  } else {
+    const bool turningOn = oldLevel == Level::Off;
+    if (turningOn) setPower(light.ip, true);
+    setBrightness(light.ip, percent);
+    if (turningOn) setColor(light.ip, light.r, light.g, light.b);
+  }
+
+  light.level = level;
+  String ip = light.ip.toString();
+  Serial.printf("[DEBUG] light=%s level=%s ip=%s\n",
+                light.name, LevelMap::name(level), ip.c_str());
 }
 }  // namespace
 
@@ -68,16 +116,39 @@ Light lights[LIGHT_COUNT] = {
   {GENERATED_LIGHTS[0].name,
    IPAddress(GENERATED_LIGHTS[0].ip[0], GENERATED_LIGHTS[0].ip[1],
              GENERATED_LIGHTS[0].ip[2], GENERATED_LIGHTS[0].ip[3]),
-   floor_lamp_bits, false, 50, 255, 255, 255,
+   floor_lamp_bits, Level::Off, 255, 255, 255,
    towerCard, towerMinus, towerPlus},
   {GENERATED_LIGHTS[1].name,
    IPAddress(GENERATED_LIGHTS[1].ip[0], GENERATED_LIGHTS[1].ip[1],
              GENERATED_LIGHTS[1].ip[2], GENERATED_LIGHTS[1].ip[3]),
-   desk_lamp_bits, false, 50, 255, 255, 255,
+   desk_lamp_bits, Level::Off, 255, 255, 255,
    lampCard, lampMinus, lampPlus},
 };
 
 int currentTheme = -1;
+
+int LevelMap::toPercent(Level level) {
+  const int index = levelIndex(level);
+  return index >= 0 ? LEVEL_INFO[index].percent : 0;
+}
+
+const char* LevelMap::name(Level level) {
+  const int index = levelIndex(level);
+  return index >= 0 ? LEVEL_INFO[index].name : "OFF";
+}
+
+Level LevelMap::increase(Level level) {
+  const int index = levelIndex(level);
+  return index >= 0 && index + 1 < sizeof(LEVEL_INFO) / sizeof(LEVEL_INFO[0])
+      ? LEVEL_INFO[index + 1].level
+      : level;
+}
+
+Level LevelMap::decrease(Level level) {
+  const int index = levelIndex(level);
+  if (index < 0) return Level::Off;
+  return index > 1 ? LEVEL_INFO[index - 1].level : LEVEL_INFO[index].level;
+}
 
 const char* activeThemeName() {
   return currentTheme >= 0 && currentTheme < GENERATED_THEME_COUNT
@@ -93,34 +164,12 @@ void applyTheme(int index) {
 
   const ThemeDefinition& theme = GENERATED_THEMES[index];
   currentTheme = index;
-  Serial.printf("Applying theme: %s\n", theme.name);
+  Serial.printf("[DEBUG] applying theme=%s\n", theme.name);
 
   for (int i = 0; i < LIGHT_COUNT; ++i) {
     Light& light = lights[i];
     const ThemeLightSetting& setting = theme.lights[i];
-
-    light.brightness = setting.brightness;
-    light.r = setting.red;
-    light.g = setting.green;
-    light.b = setting.blue;
-    light.on = setting.power;
-
-    if (setting.power) {
-      setColor(light.ip, light.r, light.g, light.b);
-      setBrightness(light.ip, light.brightness);
-      setPower(light.ip, true);
-    } else {
-      setPower(light.ip, false);
-    }
-
-    String ip = light.ip.toString();
-    Serial.printf("Theme %s: %s ip=%s power=%s brightness=%d color=%u,%u,%u\n",
-                  theme.name, light.name, ip.c_str(),
-                  setting.power ? "on" : "off", light.brightness,
-                  static_cast<unsigned>(light.r),
-                  static_cast<unsigned>(light.g),
-                  static_cast<unsigned>(light.b));
-
+    setLightLevel(light, static_cast<Level>(setting.level), &setting);
   }
 }
 
@@ -129,38 +178,6 @@ void nextTheme() {
   if (index >= GENERATED_THEME_COUNT) index = 0;
   applyTheme(index);
 }
-
-void brightnessUp(Light& l) {
-  l.brightness = min(100, l.brightness + BRIGHTNESS_STEP);
-  if (!l.on) {
-    l.on = true;
-    setPower(l.ip, true);
-  }
-  setBrightness(l.ip, l.brightness);
-  char change[48];
-  snprintf(change, sizeof(change), "power=on brightness=%d", l.brightness);
-  logManualChange(l, change);
-}
-
-void brightnessDown(Light& l) {
-  if (!l.on) return;   // already off, nothing to reduce
-  if (l.brightness <= BRIGHTNESS_STEP) {
-    l.on = false;
-    setPower(l.ip, false);
-    char change[48];
-    snprintf(change, sizeof(change), "power=off brightness=%d", l.brightness);
-    logManualChange(l, change);
-  } else {
-    l.brightness -= BRIGHTNESS_STEP;
-    setBrightness(l.ip, l.brightness);
-    char change[32];
-    snprintf(change, sizeof(change), "brightness=%d", l.brightness);
-    logManualChange(l, change);
-  }
-}
-
-
-
 
 void devicesBegin(uint16_t localPort) {
   udp.begin(localPort);
@@ -184,27 +201,30 @@ bool handleTouch(int x, int y) {
 
   for (Light& l : lights) {
     if (l.card.contains(x, y)) {
-      l.on = !l.on;
-      setPower(l.ip, l.on);
-      logManualChange(l, l.on ? "power=on" : "power=off");
+      setLightLevel(l, l.level == Level::Off ? Level::Medium : Level::Off);
       changed = true;
     } else if (l.plus.contains(x, y)) {
-      brightnessUp(l);
-      changed = true;
+      const Level nextLevel = LevelMap::increase(l.level);
+      if (nextLevel != l.level) {
+        setLightLevel(l, nextLevel);
+        changed = true;
+      }
     } else if (l.minus.contains(x, y)) {
-      brightnessDown(l);
-      changed = true;
+      const Level nextLevel = LevelMap::decrease(l.level);
+      if (nextLevel != l.level) {
+        setLightLevel(l, nextLevel);
+        changed = true;
+      }
     }
   }
 
   if (allButton.contains(x, y)) {
     bool anyOn = false;
-    for (const Light& l : lights) anyOn |= l.on;
+    for (const Light& l : lights) anyOn |= l.level != Level::Off;
+    const Level level = anyOn ? Level::Off : Level::Medium;
     for (int i = 0; i < LIGHT_COUNT; ++i) {
       Light& l = lights[i];
-      l.on = !anyOn;
-      setPower(l.ip, l.on);
-      logManualChange(l, l.on ? "power=on" : "power=off");
+      setLightLevel(l, level);
     }
     changed = true;
   }
